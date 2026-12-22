@@ -144,3 +144,16 @@ test.describe('GZ Marketing Agency — Mobile', () => {
     await expect(page.locator('.whatsapp-float')).toBeVisible();
   });
 });
+
+test.describe('GZ Marketing Agency — Privacy Policy', () => {
+  test.use({ viewport: { width: 390, height: 844 } });
+
+  test('standalone privacy page loads without horizontal overflow', async ({ page }) => {
+    const response = await page.goto('/privacy-policy');
+    expect(response.status()).toBe(200);
+    await expect(page.locator('h1')).toHaveText('Privacy Policy');
+    await expect(page.locator('.legal-date')).toHaveText('Ultimo aggiornamento: 22 dicembre 2026');
+    await expect(page.locator('h2')).toHaveCount(9);
+    expect(await page.evaluate(() => document.body.scrollWidth)).toBeLessThanOrEqual(395);
+  });
+});
