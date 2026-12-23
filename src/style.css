@@ -149,6 +149,7 @@ h1 em { color: var(--accent); }
 .partner p { color: var(--ink-2); }
 .sites { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
 .site-link { display: flex; align-items: center; gap: 10px; min-height: 52px; padding: 6px 10px 6px 6px; background: var(--paper); }
+.site-link:last-child:nth-child(odd) { grid-column: 1 / -1; }
 .site-link .logo { width: 38px; height: 38px; font-size: 0.85rem; }
 .site-link strong { flex: 1; min-width: 0; font: 500 0.94rem/1.2 var(--body); }
 .site-link:hover strong { text-decoration: underline; text-underline-offset: 3px; }

@@ -17,7 +17,7 @@ test.describe('Home', () => {
     await expect(page.locator('h1')).toBeVisible();
     await expect(page.locator('.case-main')).toContainText('4x');
     const text = await page.evaluate(() => document.body.textContent);
-    expect(text).not.toMatch(/23\.000|23K|6K\+|6\.3|follower|Clienti attivi|su misura 100|100%/i);
+    expect(text).not.toMatch(/23\.000|23K|6K\+|6\.3|follower|Clienti attivi|su misura 100|sinergia|100%/i);
     expect(await page.locator('.hero').textContent()).not.toContain('Drapia');
   });
 

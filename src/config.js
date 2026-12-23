@@ -241,12 +241,6 @@ export const PARTNER_SITES = [
     logo: '/logos/espertisanita.webp',
   },
   {
-    name: 'Sinergia Posturale',
-    domain: 'sinergiaposturale.com',
-    url: 'https://ticket.sinergiaposturale.com',
-    initials: 'SP',
-  },
-  {
     name: 'Camere in Brescia',
     domain: 'camere-in-brescia',
     url: 'https://camere-in-brescia-production.up.railway.app',
