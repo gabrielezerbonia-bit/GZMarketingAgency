@@ -1,217 +1,126 @@
 import { test, expect } from '@playwright/test';
 
-test.describe('GZ Marketing Agency — Desktop', () => {
-  test.beforeEach(async ({ page }) => {
-    await page.goto('/');
-    // Dismiss cookie banner if present
-    const acceptBtn = page.locator('.cookie-accept').first();
-    if (await acceptBtn.isVisible()) {
-      await acceptBtn.click();
-    }
-  });
+const WA = /^https:\/\/wa\.me\/393513456448\?text=/;
 
-  test('page title is correct', async ({ page }) => {
+test.describe('Home', () => {
+  let errors;
+  test.beforeEach(async ({ page }) => {
+    errors = [];
+    page.on('pageerror', (e) => errors.push(e.message));
+    page.on('response', (r) => r.status() >= 400 && errors.push(`${r.status()} ${r.url()}`));
+    await page.goto('/');
+  });
+  test.afterEach(() => expect(errors).toEqual([]));
+
+  test('titolo, 4x in evidenza e nessun dato vietato', async ({ page }) => {
     await expect(page).toHaveTitle(/GZ Marketing Agency/);
+    await expect(page.locator('h1')).toBeVisible();
+    await expect(page.locator('.case-main')).toContainText('4x');
+    const text = await page.evaluate(() => document.body.textContent);
+    expect(text).not.toMatch(/23\.000|23K|6K\+|6\.3|follower|Clienti attivi|su misura 100|100%/i);
+    expect(await page.locator('.hero').textContent()).not.toContain('Drapia');
   });
 
-  test('hero section is visible', async ({ page }) => {
-    const hero = page.locator('.hero');
-    await expect(hero).toBeVisible();
+  test('nessuno scorrimento orizzontale e testi dei campi da almeno 16px', async ({ page }) => {
+    expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);
+    const sizes = await page.$$eval('.field input, .field textarea', (els) => els.map((e) => parseFloat(getComputedStyle(e).fontSize)));
+    expect(Math.min(...sizes)).toBeGreaterThanOrEqual(16);
   });
 
-  test('hero headline contains key words', async ({ page }) => {
-    const h1 = page.locator('h1').first();
-    await expect(h1).toBeVisible();
-    const text = await h1.innerText();
-    expect(text.toLowerCase()).toMatch(/profitto|brand|risultati/i);
+  test('aree da toccare alte almeno 44px', async ({ page, isMobile }) => {
+    test.skip(!isMobile);
+    const small = await page.$$eval('a, button, summary', (els) =>
+      els
+        .filter((e) => !e.closest('.privacy-row, .skip, .nav') && e.getBoundingClientRect().height)
+        .map((e) => [e.textContent.trim(), Math.round(e.getBoundingClientRect().height)])
+        .filter(([, h]) => h < 44)
+    );
+    expect(small).toEqual([]);
   });
 
-  test('navigation links are present', async ({ page }) => {
-    await expect(page.locator('.nav-links a[href="#servizi"]')).toBeVisible();
-    await expect(page.locator('.nav-links a[href="#portfolio"]')).toBeVisible();
-    await expect(page.locator('.nav-links a[href="#contatti"]')).toBeVisible();
-  });
-
-  test('services section has 6 cards', async ({ page }) => {
-    await page.locator('#servizi').scrollIntoViewIfNeeded();
-    const cards = page.locator('#servizi .card');
-    await expect(cards).toHaveCount(6);
-  });
-
-  test('about section is present', async ({ page }) => {
-    await page.locator('#chi-siamo').scrollIntoViewIfNeeded();
-    await expect(page.locator('#chi-siamo')).toBeVisible();
-    await expect(page.locator('.profile-photo')).toBeVisible();
-  });
-
-  test('portfolio has 7 cases', async ({ page }) => {
-    await page.locator('#portfolio').scrollIntoViewIfNeeded();
-    const cards = page.locator('.portfolio-card');
-    await expect(cards).toHaveCount(7);
-  });
-
-  test('portfolio expand/collapse works', async ({ page }) => {
-    await page.locator('#portfolio').scrollIntoViewIfNeeded();
-    const expandBtn = page.locator('.btn-expand').first();
-    await expandBtn.click();
-    await expect(page.locator('.portfolio-full.open').first()).toBeVisible();
-    const collapseBtn = page.locator('.btn-collapse').first();
-    await collapseBtn.click();
-    await expect(page.locator('.portfolio-full.open').first()).toBeHidden();
-  });
-
-  test('video production section is visible', async ({ page }) => {
-    await page.locator('#video').scrollIntoViewIfNeeded();
-    await expect(page.locator('#video')).toBeVisible();
-    const features = page.locator('.video-feature');
-    await expect(features).toHaveCount(4);
-  });
-
-  test('partner section is visible', async ({ page }) => {
-    await page.locator('#partner').scrollIntoViewIfNeeded();
-    await expect(page.locator('#partner')).toBeVisible();
-    await expect(page.locator('.partner-card')).toBeVisible();
-  });
-
-  test('contact section has WhatsApp CTA', async ({ page }) => {
-    await page.locator('#contatti').scrollIntoViewIfNeeded();
-    await expect(page.locator('.btn-wa-big')).toBeVisible();
-  });
-
-  test('contact form is present and has all fields', async ({ page }) => {
-    await page.locator('#contatti').scrollIntoViewIfNeeded();
-    await expect(page.locator('input[name="nome"]')).toBeVisible();
-    await expect(page.locator('input[name="email"]')).toBeVisible();
-    await expect(page.locator('textarea[name="messaggio"]')).toBeVisible();
-  });
-
-  test('footer is present with legal links', async ({ page }) => {
-    await page.locator('footer').scrollIntoViewIfNeeded();
-    await expect(page.locator('footer')).toBeVisible();
-  });
-
-  test('privacy page shows and hides', async ({ page }) => {
-    await page.evaluate(() => showPage('privacy'));
-    await expect(page.locator('#privacyPage')).toBeVisible();
-    await expect(page.locator('#mainContent')).toBeHidden();
-    await page.evaluate(() => showPage('home'));
-    await expect(page.locator('#mainContent')).toBeVisible();
-  });
-});
-
-test.describe('GZ Marketing Agency — Mobile', () => {
-  test.use({ viewport: { width: 390, height: 844 } });
-
-  test.beforeEach(async ({ page }) => {
-    await page.goto('/');
-    const acceptBtn = page.locator('.cookie-accept').first();
-    if (await acceptBtn.isVisible()) {
-      await acceptBtn.click();
+  test('tutti i casi si aprono e si chiudono', async ({ page }) => {
+    const cases = page.locator('[data-case]');
+    await expect(cases).toHaveCount(7);
+    for (let i = 0; i < 7; i++) {
+      await cases.nth(i).click();
+      await expect(page.locator('#sheet-title')).toBeVisible();
+      await expect(page.locator('#sheet-body .btn')).toHaveAttribute('href', WA);
+      await page.locator('#sheet-close').click();
+      await expect(page.locator('#sheet')).toBeHidden();
     }
   });
 
-  test('hero is visible on mobile', async ({ page }) => {
-    await expect(page.locator('.hero')).toBeVisible();
-    await expect(page.locator('h1').first()).toBeVisible();
+  test('il tasto Indietro chiude il caso e lascia la pagina dov\'era', async ({ page }) => {
+    await page.locator('[data-case]').nth(3).scrollIntoViewIfNeeded();
+    const y = await page.evaluate(() => scrollY);
+    await page.locator('[data-case]').nth(3).click();
+    await expect(page.locator('#sheet')).toBeVisible();
+    await page.evaluate(() => history.back());
+    await expect(page.locator('#sheet')).toBeHidden();
+    await expect(page.locator('h1')).toBeAttached();
+    expect(Math.abs((await page.evaluate(() => scrollY)) - y)).toBeLessThan(80);
   });
 
-  test('hamburger menu is visible on mobile', async ({ page }) => {
-    await expect(page.locator('.hamburger')).toBeVisible();
-    await expect(page.locator('.nav-links')).toBeHidden();
+  test('menu telefono: apre, porta alla sezione, si chiude con Indietro', async ({ page, isMobile }) => {
+    test.skip(!isMobile);
+    const nav = page.locator('#nav');
+    await page.click('#menu-toggle');
+    await expect(nav).toBeVisible();
+    await page.evaluate(() => history.back());
+    await expect(nav).toBeHidden();
+    await page.click('#menu-toggle');
+    await page.click('#nav a[href="#contatti"]');
+    await expect(nav).toBeHidden();
+    await expect(page.locator('#contact-title')).toBeInViewport();
+    expect(page.url()).toContain('#contatti');
   });
 
-  test('mobile menu opens and closes', async ({ page }) => {
-    await page.locator('.hamburger').click();
-    await expect(page.locator('.mobile-menu')).toHaveClass(/open/);
-    await page.locator('.mobile-close').click();
-    await expect(page.locator('.mobile-menu')).not.toHaveClass(/open/);
+  test('fasi del metodo scorrono di lato', async ({ page, isMobile }) => {
+    test.skip(!isMobile);
+    await page.locator('#steps').scrollIntoViewIfNeeded();
+    await page.click('[data-rail="1"]');
+    await expect.poll(() => page.locator('#steps').evaluate((e) => e.scrollLeft)).toBeGreaterThan(100);
   });
 
-  test('no horizontal overflow on mobile', async ({ page }) => {
-    const bodyWidth = await page.evaluate(() => document.body.scrollWidth);
-    const viewportWidth = 390;
-    expect(bodyWidth).toBeLessThanOrEqual(viewportWidth + 5);
+  test('WhatsApp: link giusti e pulsante fisso solo dove serve', async ({ page }) => {
+    for (const a of await page.locator('a[href*="wa.me"]').all()) await expect(a).toHaveAttribute('href', WA);
+    const float = page.locator('#wa-float');
+    await page.locator('.hero-actions').scrollIntoViewIfNeeded();
+    await expect(float).toHaveClass(/is-off/);
+    await page.locator('#processo').evaluate((e) => e.scrollIntoView({ behavior: 'instant' }));
+    await expect(float).not.toHaveClass(/is-off/);
+    await page.locator('#contatti').evaluate((e) => e.scrollIntoView({ behavior: 'instant' }));
+    await expect(float).toHaveClass(/is-off/);
   });
 
-  test('all sections visible on mobile scroll', async ({ page }) => {
-    for (const id of ['servizi', 'chi-siamo', 'portfolio', 'video', 'contatti']) {
-      await page.locator(`#${id}`).scrollIntoViewIfNeeded();
-      await expect(page.locator(`#${id}`)).toBeVisible();
-    }
+  test('modulo vuoto bloccato', async ({ page }) => {
+    if (!(await page.locator('#form-box').evaluate((e) => e.open))) await page.click('#form-box summary');
+    await page.click('#contact-form button');
+    await expect(page.locator('#form-feedback')).toBeEmpty();
+    await expect(page.locator('#contact-form a')).toHaveAttribute('href', '/privacy-policy');
   });
 
-  test('WhatsApp float button visible on mobile', async ({ page }) => {
-    await expect(page.locator('.whatsapp-float')).toBeVisible();
+  test('immagini caricate, nessun cookie e nessun servizio esterno', async ({ page, context, baseURL }) => {
+    const hosts = new Set();
+    page.on('request', (r) => r.url().startsWith('http') && hosts.add(new URL(r.url()).host));
+    await page.reload();
+    await page.evaluate(() => document.querySelectorAll('img').forEach((i) => (i.loading = 'eager')));
+    await expect.poll(() => page.evaluate(() => [...document.images].filter((i) => !i.naturalWidth).length)).toBe(0);
+    expect([...hosts]).toEqual([new URL(baseURL).host]);
+    expect(await context.cookies()).toEqual([]);
+    expect(await page.evaluate(() => localStorage.length)).toBe(0);
   });
 });
 
-test.describe('GZ Marketing Agency — Privacy Policy', () => {
-  test.use({ viewport: { width: 390, height: 844 } });
-
-  test('standalone privacy page loads without horizontal overflow', async ({ page }) => {
-    const response = await page.goto('/privacy-policy');
-    expect(response.status()).toBe(200);
-    await expect(page.locator('h1')).toHaveText('Privacy Policy');
-    await expect(page.locator('.legal-date')).toHaveText('Ultimo aggiornamento: 22 dicembre 2026');
-    await expect(page.locator('h2')).toHaveCount(9);
-    expect(await page.evaluate(() => document.body.scrollWidth)).toBeLessThanOrEqual(395);
-  });
-});
-
-test.describe('GZ Marketing Agency — Consenso cookie', () => {
-  test.beforeEach(async ({ page, context }) => {
-    page.trackers = [];
-    await context.route(/googletagmanager\.com|connect\.facebook\.net/, (route) => {
-      page.trackers.push(route.request().url());
-      return route.fulfill({ contentType: 'text/javascript', body: '' });
-    });
-    // Codici finti, non sovrascrivibili dalla pagina: nessun dato reale viene inviato
-    await page.addInitScript(() => {
-      Object.defineProperty(window, 'GZ_TRACKING', { value: { ga: 'G-TEST000000', pixel: '1234567890' }, writable: false });
-    });
+for (const [path, title, sections] of [['/privacy-policy', 'Privacy Policy', 9], ['/cookie-policy', 'Cookie Policy', 4]]) {
+  test(`${path} completa e raggiungibile dal piè di pagina`, async ({ page }) => {
     await page.goto('/');
+    await page.click(`.footer a[href="${path}"]`);
+    await expect(page.locator('h1')).toHaveText(title);
+    await expect(page.locator('main h2')).toHaveCount(sections);
+    await expect(page.locator('main')).toContainText('P.IVA: 03318380809');
+    expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);
+    await page.click('.back-home');
+    await expect(page.locator('#hero-title')).toBeVisible();
   });
-
-  test('banner is shown and nothing loads before consent or after refusal', async ({ page }) => {
-    await expect(page.locator('#cookieBanner')).toBeVisible();
-    expect(page.trackers).toEqual([]);
-    await page.locator('.cookie-reject').click();
-    await page.reload();
-    await expect(page.locator('#cookieBanner')).toBeHidden();
-    expect(page.trackers).toEqual([]);
-  });
-
-  test('accepting loads both, also on the next visit', async ({ page }) => {
-    await page.locator('.cookie-accept').first().click();
-    await expect.poll(() => page.trackers.length).toBe(2);
-    expect(await page.evaluate(() => window.fbq.queue.map((a) => [...a]))).toEqual([['init', '1234567890'], ['track', 'PageView']]);
-    await page.reload();
-    await expect.poll(() => page.trackers.length).toBe(4);
-  });
-
-  test('only the chosen category loads and it can be revoked', async ({ page }) => {
-    await page.locator('.cookie-settings-btn').click();
-    await page.evaluate(() => { document.getElementById('analyticsCookies').checked = true; });
-    await page.locator('.cookie-modal-foot button').click();
-    await expect.poll(() => page.trackers.length).toBe(1);
-    expect(page.trackers[0]).toContain('gtag/js?id=G-TEST000000');
-    await page.evaluate(() => {
-      document.cookie = '_ga=test; path=/';
-      openCookieSettings();
-      document.getElementById('analyticsCookies').checked = false;
-    });
-    await Promise.all([page.waitForEvent('load'), page.locator('.cookie-modal-foot button').click()]);
-    expect(await page.evaluate(() => [document.cookie, typeof window.gtag])).toEqual(['', 'undefined']);
-    expect(page.trackers.length).toBe(1);
-  });
-});
-
-test('retired claims are gone and the 4x result is shown', async ({ page }) => {
-  await page.goto('/');
-  const text = await page.locator('body').evaluate((el) => el.textContent);
-  expect(text).not.toMatch(/23[.,]?000|23\s?K|8 mesi|[0-9]\s+follower|zero presenze/i);
-  expect(text).toContain('Richieste e pazienti quadruplicati');
-  await page.waitForTimeout(2500);
-  await expect(page.locator('#cnt2')).toHaveText('4x');
-  await expect(page.locator('#cnt3')).toHaveText('6K+');
-});
+}
