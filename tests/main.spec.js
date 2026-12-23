@@ -205,3 +205,13 @@ test.describe('GZ Marketing Agency — Consenso cookie', () => {
     expect(page.trackers.length).toBe(1);
   });
 });
+
+test('retired claims are gone and the 4x result is shown', async ({ page }) => {
+  await page.goto('/');
+  const text = await page.locator('body').evaluate((el) => el.textContent);
+  expect(text).not.toMatch(/23[.,]?000|23\s?K|8 mesi/i);
+  expect(text).toContain('Richieste e pazienti quadruplicati');
+  await page.waitForTimeout(2500);
+  await expect(page.locator('#cnt2')).toHaveText('4x');
+  await expect(page.locator('#cnt3')).toHaveText('6K+');
+});
