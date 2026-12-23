@@ -14,6 +14,7 @@ import Partnership from '../components/Partnership.astro';
 import Contact from '../components/Contact.astro';
 import Footer from '../components/Footer.astro';
 import LegalPages from '../components/LegalPages.astro';
+import { TRACKING } from '../tracking';
 ---
 
 <Layout
@@ -45,9 +46,16 @@ import LegalPages from '../components/LegalPages.astro';
 <LegalPages />
 <Footer />
 
+<script is:inline define:vars={{ TRACKING }}>window.GZ_TRACKING = TRACKING;</script>
 <script is:inline>
   // ===== COOKIE =====
-  function getCookieConsent() { const c = localStorage.getItem('cookieConsent'); return c ? JSON.parse(c) : null; }
+  const CONSENT_MAX_AGE = 365 * 24 * 60 * 60 * 1000;
+  function getCookieConsent() {
+    try {
+      const c = JSON.parse(localStorage.getItem('cookieConsent'));
+      return c && Date.now() - c.ts < CONSENT_MAX_AGE ? c : null;
+    } catch { return null; }
+  }
   function setCookieConsent(c) { localStorage.setItem('cookieConsent', JSON.stringify(c)); }
   function acceptAllCookies() {
     setCookieConsent({ necessary: true, analytics: true, marketing: true, ts: Date.now() });
@@ -57,6 +65,7 @@ import LegalPages from '../components/LegalPages.astro';
   function rejectOptionalCookies() {
     setCookieConsent({ necessary: true, analytics: false, marketing: false, ts: Date.now() });
     document.getElementById('cookieBanner').classList.remove('show');
+    applyRevocation(false, false);
   }
   function openCookieSettings() {
     const c = getCookieConsent();
@@ -73,11 +82,58 @@ import LegalPages from '../components/LegalPages.astro';
     const marketing = document.getElementById('marketingCookies').checked;
     setCookieConsent({ necessary: true, analytics, marketing, ts: Date.now() });
     document.getElementById('cookieModal').classList.remove('open');
+    if (applyRevocation(analytics, marketing)) return;
     if (analytics) loadAnalytics();
     if (marketing) loadMarketing();
   }
-  function loadAnalytics() {}
-  function loadMarketing() {}
+  function loadAnalytics() {
+    const id = window.GZ_TRACKING.ga;
+    if (!id || window.gtag) return;
+    window.dataLayer = window.dataLayer || [];
+    window.gtag = function() { window.dataLayer.push(arguments); };
+    window.gtag('js', new Date());
+    window.gtag('config', id);
+    const s = document.createElement('script');
+    s.async = true;
+    s.src = 'https://www.googletagmanager.com/gtag/js?id=' + encodeURIComponent(id);
+    document.head.appendChild(s);
+  }
+  function loadMarketing() {
+    const id = window.GZ_TRACKING.pixel;
+    if (!id || window.fbq) return;
+    const q = window.fbq = function() { q.callMethod ? q.callMethod.apply(q, arguments) : q.queue.push(arguments); };
+    window._fbq = q;
+    q.push = q; q.loaded = true; q.version = '2.0'; q.queue = [];
+    q('init', id);
+    q('track', 'PageView');
+    const s = document.createElement('script');
+    s.async = true;
+    s.src = 'https://connect.facebook.net/en_US/fbevents.js';
+    document.head.appendChild(s);
+  }
+  // Consenso revocato con lo strumento già attivo: elimina i cookie e ricarica la pagina senza di esso.
+  function applyRevocation(analytics, marketing) {
+    const stopGa = !analytics && !!window.gtag;
+    const stopFb = !marketing && !!window.fbq;
+    if (!stopGa && !stopFb) return false;
+    if (stopGa) window['ga-disable-' + window.GZ_TRACKING.ga] = true;
+    const domain = location.hostname.replace(/^www\./, '');
+    document.cookie.split(';').forEach(function(c) {
+      const name = c.split('=')[0].trim();
+      if ((stopGa && /^_ga/.test(name)) || (stopFb && /^_fb[pc]$/.test(name))) {
+        document.cookie = name + '=; Max-Age=0; path=/';
+        document.cookie = name + '=; Max-Age=0; path=/; domain=.' + domain;
+      }
+    });
+    location.reload();
+    return true;
+  }
+  (function initConsent() {
+    const c = getCookieConsent();
+    if (!c) { document.getElementById('cookieBanner').classList.add('show'); return; }
+    if (c.analytics) loadAnalytics();
+    if (c.marketing) loadMarketing();
+  })();
 
   // ===== PAGE NAVIGATION =====
   function showPage(page) {

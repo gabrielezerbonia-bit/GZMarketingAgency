@@ -157,3 +157,51 @@ test.describe('GZ Marketing Agency — Privacy Policy', () => {
     expect(await page.evaluate(() => document.body.scrollWidth)).toBeLessThanOrEqual(395);
   });
 });
+
+test.describe('GZ Marketing Agency — Consenso cookie', () => {
+  test.beforeEach(async ({ page, context }) => {
+    page.trackers = [];
+    await context.route(/googletagmanager\.com|connect\.facebook\.net/, (route) => {
+      page.trackers.push(route.request().url());
+      return route.fulfill({ contentType: 'text/javascript', body: '' });
+    });
+    // Codici finti, non sovrascrivibili dalla pagina: nessun dato reale viene inviato
+    await page.addInitScript(() => {
+      Object.defineProperty(window, 'GZ_TRACKING', { value: { ga: 'G-TEST000000', pixel: '1234567890' }, writable: false });
+    });
+    await page.goto('/');
+  });
+
+  test('banner is shown and nothing loads before consent or after refusal', async ({ page }) => {
+    await expect(page.locator('#cookieBanner')).toBeVisible();
+    expect(page.trackers).toEqual([]);
+    await page.locator('.cookie-reject').click();
+    await page.reload();
+    await expect(page.locator('#cookieBanner')).toBeHidden();
+    expect(page.trackers).toEqual([]);
+  });
+
+  test('accepting loads both, also on the next visit', async ({ page }) => {
+    await page.locator('.cookie-accept').first().click();
+    await expect.poll(() => page.trackers.length).toBe(2);
+    expect(await page.evaluate(() => window.fbq.queue.map((a) => [...a]))).toEqual([['init', '1234567890'], ['track', 'PageView']]);
+    await page.reload();
+    await expect.poll(() => page.trackers.length).toBe(4);
+  });
+
+  test('only the chosen category loads and it can be revoked', async ({ page }) => {
+    await page.locator('.cookie-settings-btn').click();
+    await page.evaluate(() => { document.getElementById('analyticsCookies').checked = true; });
+    await page.locator('.cookie-modal-foot button').click();
+    await expect.poll(() => page.trackers.length).toBe(1);
+    expect(page.trackers[0]).toContain('gtag/js?id=G-TEST000000');
+    await page.evaluate(() => {
+      document.cookie = '_ga=test; path=/';
+      openCookieSettings();
+      document.getElementById('analyticsCookies').checked = false;
+    });
+    await Promise.all([page.waitForEvent('load'), page.locator('.cookie-modal-foot button').click()]);
+    expect(await page.evaluate(() => [document.cookie, typeof window.gtag])).toEqual(['', 'undefined']);
+    expect(page.trackers.length).toBe(1);
+  });
+});
